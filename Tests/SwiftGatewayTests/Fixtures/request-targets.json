@@ -1,0 +1,134 @@
+[
+  {
+    "name": "root",
+    "url": "https://gateway.example",
+    "target": "/",
+    "payloadHash": "3ef71ba7100201dba2734632dc083e9d83744d16f81c59748f7a0506b8bfa5d6"
+  },
+  {
+    "name": "empty query",
+    "url": "https://gateway.example/v1/models?",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "query apostrophe",
+    "url": "https://gateway.example/search?q=O'Reilly",
+    "target": "/search?q=O%27Reilly",
+    "payloadHash": "3cc15faee90ddc133f8a1f2cd33bb42871c05bfc8b63cd68e656167b23360c62"
+  },
+  {
+    "name": "encoded query apostrophe",
+    "url": "https://gateway.example/search?q=O%27Reilly",
+    "target": "/search?q=O%27Reilly",
+    "payloadHash": "3cc15faee90ddc133f8a1f2cd33bb42871c05bfc8b63cd68e656167b23360c62"
+  },
+  {
+    "name": "literal single dot",
+    "url": "https://gateway.example/v1/./models",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "literal double dot",
+    "url": "https://gateway.example/a/../v1/models",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "encoded single dot",
+    "url": "https://gateway.example/v1/%2e/models",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "encoded double dot",
+    "url": "https://gateway.example/a/%2E%2e/v1/models",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "mixed double dot prefix",
+    "url": "https://gateway.example/a/.%2E/v1/models",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "mixed double dot suffix",
+    "url": "https://gateway.example/a/%2e./v1/models",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "single dot at end",
+    "url": "https://gateway.example/v1/.",
+    "target": "/v1/",
+    "payloadHash": "6862da53eba73773c9b3fca8bd8fcaee62b1c041358350c8c26f8318b9f91697"
+  },
+  {
+    "name": "encoded single dot at end",
+    "url": "https://gateway.example/v1/%2E",
+    "target": "/v1/",
+    "payloadHash": "6862da53eba73773c9b3fca8bd8fcaee62b1c041358350c8c26f8318b9f91697"
+  },
+  {
+    "name": "double dot at end",
+    "url": "https://gateway.example/v1/models/..",
+    "target": "/v1/",
+    "payloadHash": "6862da53eba73773c9b3fca8bd8fcaee62b1c041358350c8c26f8318b9f91697"
+  },
+  {
+    "name": "encoded double dot at end",
+    "url": "https://gateway.example/v1/models/%2e%2E",
+    "target": "/v1/",
+    "payloadHash": "6862da53eba73773c9b3fca8bd8fcaee62b1c041358350c8c26f8318b9f91697"
+  },
+  {
+    "name": "parents above root",
+    "url": "https://gateway.example/../../v1/models",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "empty segment before parent",
+    "url": "https://gateway.example/a//../models",
+    "target": "/a/models",
+    "payloadHash": "07736fc546be806fe552844d62582adb178975a6d55408fdd215b7943f8df7db"
+  },
+  {
+    "name": "repeated slashes",
+    "url": "https://gateway.example//v1///models//",
+    "target": "//v1///models//",
+    "payloadHash": "c999669f77c6f547cc6e73d7406c221f398fd6461a0bd6320a10b64d907c215f"
+  },
+  {
+    "name": "encoded separators and escape case",
+    "url": "https://gateway.example/a%2fb/%2Ename?q=a%2fb&value=one+two",
+    "target": "/a%2fb/%2Ename?q=a%2fb&value=one+two",
+    "payloadHash": "ec9ffc65b66cd51a5f941ee516f1db1bf88ca25c67f0dec1fac239ead7a73672"
+  },
+  {
+    "name": "dot-like segment",
+    "url": "https://gateway.example/v1/.../models",
+    "target": "/v1/.../models",
+    "payloadHash": "94d9f9ab0d4fb0d4cdb17a1ca7aa3b0f3c7ed90e215933a90a67dafe16923957"
+  },
+  {
+    "name": "empty query with fragment",
+    "url": "https://gateway.example/v1/models?#ignored",
+    "target": "/v1/models",
+    "payloadHash": "aa7002c77b90da1234391772ccd0b262a34b4e4db03e6b16391af112dd71328d"
+  },
+  {
+    "name": "query ordering and duplicates",
+    "url": "https://gateway.example/v1/models?b=2&a=1&a=3",
+    "target": "/v1/models?b=2&a=1&a=3",
+    "payloadHash": "0398e1964fbde19b866a58347be55e91783e2e15311dfae7dfa230a2399840a1"
+  },
+  {
+    "name": "UTF-8 and escaped reserved characters",
+    "url": "https://gateway.example/%E6%97%A5/%F0%9F%8C%8D?q=%2527%26%3F",
+    "target": "/%E6%97%A5/%F0%9F%8C%8D?q=%2527%26%3F",
+    "payloadHash": "352891147e273cd302e6782bd55f8d9ffc1899b35a2e74c516a1349a3e6d2b09"
+  }
+]

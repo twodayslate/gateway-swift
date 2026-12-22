@@ -1,0 +1,16 @@
+name: Swift
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test gateway and shared identity
+        run: swift test -Xswiftc -strict-concurrency=complete
