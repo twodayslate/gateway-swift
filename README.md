@@ -94,7 +94,6 @@ trusted backend and environment:
 
 ```swift
 import SwiftGateway
-import APNW
 
 let identity = try AppAttestIdentity(
     appId: "chain_of_custody",
@@ -112,8 +111,8 @@ let notifications = try APNWProvisioningClient(
 )
 ```
 
-Add the `APNW` product from [twodayslate/apnw](https://github.com/twodayslate/apnw)
-for the notification client. Both servers must bind to the same App Attest
+`APNWProvisioningClient` is included in the `SwiftGateway` product. See the
+[notification integration guide](docs/notifications.md). Both servers must bind to the same App Attest
 Worker/database, with both audiences enabled for the logical app. Enrollment
 happens once; subsequent requests use service-specific challenges and payloads.
 Signing and sending are serialized across both clients to preserve the shared
