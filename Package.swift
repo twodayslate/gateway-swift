@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "SwiftGateway",
+    name: "AppServices",
     platforms: [.iOS(.v16), .macOS(.v12), .tvOS(.v15), .watchOS(.v9)],
-    products: [.library(name: "SwiftGateway", targets: ["SwiftGateway"])],
+    products: [.library(name: "AppServices", targets: ["AppServices"])],
     targets: [
-        .target(name: "SwiftGateway"),
-        .testTarget(name: "SwiftGatewayTests", dependencies: ["SwiftGateway"], resources: [.copy("Fixtures")]),
+        .target(name: "AppServices"),
+        .testTarget(name: "AppServicesTests", dependencies: ["AppServices"], resources: [.copy("Fixtures")]),
     ]
 )

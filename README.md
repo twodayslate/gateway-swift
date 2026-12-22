@@ -1,12 +1,36 @@
-# Swift Gateway
+# App Services for Swift
 
-Swift SDK for [Gateway](https://github.com/twodayslate/gateway), including a
-persistent App Attest identity that can also be used with APNW and other services.
-The `SwiftGateway` product and module have no external package dependencies.
+Swift clients for [Gateway](https://github.com/twodayslate/gateway) requests,
+[APNW](https://github.com/twodayslate/apnw) notification provisioning, and shared
+[App Attest](https://github.com/twodayslate/app-attest) identity.
+The `AppServices` product and module have no external package dependencies.
 The [App Attest Worker](https://github.com/twodayslate/app-attest) is a separate
 service with a versioned HTTP API; it is not a Swift package dependency.
 
 The package requires iOS 16+, macOS 12+, tvOS 15+, or watchOS 9+.
+
+## Installation
+
+Add [app-services-swift](https://github.com/twodayslate/app-services-swift) in
+Xcode and select the **AppServices** library product. For a SwiftPM manifest, add
+this package dependency:
+
+```swift
+.package(url: "https://github.com/twodayslate/app-services-swift.git", branch: "main")
+```
+
+Add the product to your target's dependencies:
+
+```swift
+.product(name: "AppServices", package: "app-services-swift")
+```
+
+When migrating from `SwiftGateway`, update the repository URL and product, then
+replace `import SwiftGateway` with `import AppServices`. Existing client types
+keep their names. Keep the same logical app ID and identity scope to reuse the
+stored App Attest enrollment; the package rename does not require a reset.
+
+## Gateway requests
 
 The existing `URLRequest(gateway:url:...)` initializer remains available. Client
 authentication is opt-in; legacy callers continue to work while the gateway is
@@ -22,7 +46,7 @@ that app's allowed services in the gateway. The gateway calls the shared Worker
 through a private binding; clients continue to use the gateway URL.
 
 ```swift
-import SwiftGateway
+import AppServices
 
 let gateway = URL(string: "https://gateway.example.com")!
 let client = try GatewayClient(
@@ -93,7 +117,7 @@ Pass one persistent identity to both clients, using a stable scope for your
 trusted backend and environment:
 
 ```swift
-import SwiftGateway
+import AppServices
 
 let identity = try AppAttestIdentity(
     appId: "chain_of_custody",
@@ -111,7 +135,7 @@ let notifications = try APNWProvisioningClient(
 )
 ```
 
-`APNWProvisioningClient` is included in the `SwiftGateway` product. See the
+`APNWProvisioningClient` is included in the `AppServices` product. See the
 [notification integration guide](docs/notifications.md). Both servers must bind to the same App Attest
 Worker/database, with both audiences enabled for the logical app. Enrollment
 happens once; subsequent requests use service-specific challenges and payloads.

@@ -1,6 +1,6 @@
 import XCTest
 import CryptoKit
-@testable import SwiftGateway
+@testable import AppServices
 
 @available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 private actor Device: AppAttestService {

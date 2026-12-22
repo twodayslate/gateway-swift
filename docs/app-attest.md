@@ -1,7 +1,7 @@
 # Shared Swift identity
 
-`SwiftGateway` includes `AppAttestIdentity`, which owns a persistent Apple key
-and enrollment state. Import `SwiftGateway` to use it with Gateway, APNW, or
+`AppServices` includes `AppAttestIdentity`, which owns a persistent Apple key
+and enrollment state. Import `AppServices` to use it with Gateway, APNW, or
 another service adapter. No separate App Attest Swift package is required.
 Service clients supply their public challenge/enrollment routes and exact
 request payload; the private [App Attest Worker](https://github.com/twodayslate/app-attest)
@@ -11,7 +11,7 @@ independent of Swift package releases.
 Pass the same identity to GatewayClient and APNWProvisioningClient:
 
 ```swift
-import SwiftGateway
+import AppServices
 
 let identity = try AppAttestIdentity(
     appId: "chain_of_custody",

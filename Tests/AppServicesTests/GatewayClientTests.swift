@@ -1,6 +1,6 @@
 import XCTest
 import CryptoKit
-@testable import SwiftGateway
+@testable import AppServices
 
 private final class StreamingURLProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
