@@ -1,5 +1,4 @@
 import Foundation
-import AppAttest
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif

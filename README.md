@@ -1,6 +1,10 @@
 # Swift Gateway
 
-Swift SDK for https://github.com/twodayslate/gateway
+Swift SDK for [Gateway](https://github.com/twodayslate/gateway), including a
+persistent App Attest identity that can also be used with APNW and other services.
+The `SwiftGateway` product and module have no external package dependencies.
+The [App Attest Worker](https://github.com/twodayslate/app-attest) is a separate
+service with a versioned HTTP API; it is not a Swift package dependency.
 
 The existing `URLRequest(gateway:url:...)` initializer remains available. Client
 authentication is opt-in; legacy callers continue to work while the gateway is
@@ -115,8 +119,8 @@ Signing and sending are serialized across both clients to preserve the shared
 assertion counter. APNW still enforces its own fraud and distribution policy.
 
 Keep development and production scopes separate. Sharing applies to one app
-installation, not different apps or devices. See the shared package's
-[identity and recovery documentation](https://github.com/twodayslate/app-attest/blob/main/docs/swift.md).
+installation, not different apps or devices. See
+[identity and recovery documentation](docs/app-attest.md).
 
 ## Backwards-compatible rollout
 
@@ -169,8 +173,8 @@ app's allowed services without proving hardware authenticity.
 swift test
 ```
 
-Tests exercise enrollment, signing, fallback, developer credentials, lost
-enrollment responses, key recovery, and concurrent requests using an injected
-App Attest service. A shared request-signing fixture verifies wire compatibility
-with the gateway. Live Apple enrollment must additionally be tested in a signed
+Tests exercise shared identity persistence and ordering, enrollment, signing,
+fallback, developer credentials, lost enrollment responses, key recovery, and
+concurrent requests using an injected App Attest service. Shared request-signing
+and request-target fixtures verify wire compatibility with the gateway. Live Apple enrollment must additionally be tested in a signed
 host app on a physical supported device.
