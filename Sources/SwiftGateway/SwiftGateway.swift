@@ -16,6 +16,37 @@ public struct GatewayServiceError {
 }
 
 public extension URLRequest {
+    /// Preserves the original initializer for existing calls and function references.
+    init?(
+        gateway: URL,
+        url: URL,
+        serviceName: String?,
+        serviceId: String?,
+        token: String?,
+        authenticationType: GatewayServiceAuthType?,
+        authenticationKey: String?,
+        authenticationPrefix: String?,
+        proxy: URL? = nil,
+        cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy,
+        timeoutInterval: TimeInterval = 60
+    ) {
+        self.init(
+            gateway: gateway,
+            url: url,
+            serviceName: serviceName,
+            serviceId: serviceId,
+            token: token,
+            authenticationType: authenticationType,
+            authenticationKey: authenticationKey,
+            authenticationPrefix: authenticationPrefix,
+            proxy: proxy,
+            cachePolicy: cachePolicy,
+            timeoutInterval: timeoutInterval,
+            appId: nil,
+            developerKey: nil
+        )
+    }
+
     /// Creates and initializes a URL request with the given gateway configuration.
     /// - Parameters:
     ///   - gateway: The gateway for the request.
