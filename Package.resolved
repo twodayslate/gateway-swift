@@ -1,0 +1,13 @@
+{
+  "pins" : [
+    {
+      "identity" : "app-attest",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/twodayslate/app-attest.git",
+      "state" : {
+        "revision" : "27bf820fe3c100e4bb0b4c7d1a95b53e6dbf1d23"
+      }
+    }
+  ],
+  "version" : 2
+}

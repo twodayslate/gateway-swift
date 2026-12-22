@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -26,6 +29,8 @@ public extension URLRequest {
     ///   - proxy: If proxy for the request. The default is `nil`. If set, the host is used.
     ///   - cachePolicy: The cache policy for the request. The default is ``NSURLRequest.CachePolicy.useProtocolCachePolicy``.
     ///   - timeoutInterval: The timeout interval for the request. The default is 60.0. See the commentary for the [timeoutInterval](https://developer.apple.com/documentation/foundation/nsurlrequest/1418229-timeoutinterval) for more information on timeout intervals.
+    ///   - appId: The app's identifier in the gateway registry.
+    ///   - developerKey: An optional developer credential for this app.
     init?(
         gateway: URL,
         url: URL,
@@ -37,7 +42,9 @@ public extension URLRequest {
         authenticationPrefix: String?,
         proxy: URL? = nil,
         cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy,
-        timeoutInterval: TimeInterval = 60
+        timeoutInterval: TimeInterval = 60,
+        appId: String? = nil,
+        developerKey: String? = nil
     ) {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return nil
@@ -48,12 +55,21 @@ public extension URLRequest {
         }
 
         components.host = gateway.host
+        components.scheme = gateway.scheme
+        components.port = gateway.port
 
         guard let modifiedUrl = components.url else {
             return nil
         }
 
         self.init(url: modifiedUrl, cachePolicy: cachePolicy, timeoutInterval: timeoutInterval)
+
+        if let appId {
+            self.setValue(appId, forHTTPHeaderField: "x-gateway-app-id")
+        }
+        if let developerKey {
+            self.setValue(developerKey, forHTTPHeaderField: "x-gateway-developer-key")
+        }
 
         if let token {
             self.setValue(token, forHTTPHeaderField: "x-gateway-service-token")

@@ -2,6 +2,20 @@ import XCTest
 @testable import SwiftGateway
 
 final class SwiftGatewayTests: XCTestCase {
+    func testDeveloperCredentialsAndLocalGatewayPort() throws {
+        let request = try XCTUnwrap(URLRequest(
+            gateway: URL(string: "http://localhost:8787")!,
+            url: URL(string: "https://api.example.com/v1/models")!,
+            serviceName: nil, serviceId: nil, token: nil, authenticationType: .header,
+            authenticationKey: "Authorization", authenticationPrefix: "Bearer",
+            appId: "one", developerKey: "developer-token"
+        ))
+        XCTAssertEqual(request.url?.absoluteString, "http://localhost:8787/v1/models")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-gateway-service-host"), "api.example.com")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-gateway-app-id"), "one")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-gateway-developer-key"), "developer-token")
+    }
+
     func testExample() throws {
         let request = try XCTUnwrap(
             URLRequest(

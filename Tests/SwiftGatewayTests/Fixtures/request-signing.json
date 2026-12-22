@@ -1,0 +1,17 @@
+{
+  "appId": "one",
+  "challenge": "01234567-89ab-cdef-0123-456789abcdef",
+  "url": "https://gateway.example/v1/chat?prompt=a%2Fb&lang=%E6%97%A5",
+  "method": "POST",
+  "headers": {
+    "x-gateway-service-host": "api.openai.com",
+    "x-gateway-service-auth-type": "HEADER",
+    "x-gateway-service-auth-key": "Authorization",
+    "x-gateway-service-auth-prefix": "Bearer",
+    "x-gateway-service-id": "ai",
+    "x-gateway-bundle-identifier": "com.example.one",
+    "content-type": "application/json"
+  },
+  "body": "{\"message\":\"Hello 🌍\"}",
+  "payloadHash": "13fcd892a7e6c68f35b65ba7b5394f7105058962678d1931fef4e54e17d2b8c6"
+}
