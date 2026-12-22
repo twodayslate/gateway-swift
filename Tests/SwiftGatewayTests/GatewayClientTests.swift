@@ -54,6 +54,8 @@ private actor TestGatewayTransport {
     var registeredKeys: Set<String> = []
     var loseEnrollmentResponse = false
     var failChallenges = false
+    var denyBuild = false
+    func setBuildDenied(_ denied: Bool) { denyBuild = denied }
     var count = 0
     var activeProxyRequests = 0
     var maxActiveProxyRequests = 0
@@ -75,15 +77,21 @@ private actor TestGatewayTransport {
             count += 1
             data = try JSONSerialization.data(withJSONObject: [
                 "challenge": "challenge-\(count)", "registered": registeredKeys.contains(body["keyId"]!),
+                "buildPolicyId": denyBuild ? "strict" : "default",
             ])
         } else if url.path == "/_gateway/auth/attest" {
             let body = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody))
-            registeredKeys.insert(body["keyId"]!)
-            if loseEnrollmentResponse {
-                loseEnrollmentResponse = false
-                throw URLError(.networkConnectionLost)
+            if denyBuild {
+                status = 403
+                data = Data(#"{"error":"Authentication rejected","code":"build_not_allowed"}"#.utf8)
+            } else {
+                registeredKeys.insert(body["keyId"]!)
+                if loseEnrollmentResponse {
+                    loseEnrollmentResponse = false
+                    throw URLError(.networkConnectionLost)
+                }
+                status = 204
             }
-            status = 204
         } else {
             activeProxyRequests += 1
             maxActiveProxyRequests = max(maxActiveProxyRequests, activeProxyRequests)
@@ -176,6 +184,31 @@ final class GatewayClientTests: XCTestCase {
         let client = try client(service: TestAppAttestService(), transport: transport, failurePolicy: .allowUnauthenticated)
         let (data, _) = try await client.data(for: request())
         XCTAssertEqual(data, Data("proxied".utf8))
+    }
+
+    func testDeniedBuildDoesNotReplaceKeysAcrossLaunchesUntilPolicyChanges() async throws {
+        let service = TestAppAttestService(), transport = TestGatewayTransport(), store = TestKeyStore()
+        await transport.setBuildDenied(true)
+        for _ in 0..<3 {
+            let gateway = try client(service: service, transport: transport, store: store)
+            do {
+                _ = try await gateway.data(for: request())
+                XCTFail("Expected a build policy denial")
+            } catch GatewayAuthenticationError.server(let status, let code) {
+                XCTAssertEqual(status, 403)
+                XCTAssertEqual(code, "build_not_allowed")
+            }
+        }
+        let counts = await service.counts(), requests = await transport.recorded()
+        XCTAssertEqual(counts, [1, 1, 0])
+        XCTAssertEqual(requests.filter { $0.url?.path == "/_gateway/auth/attest" }.count, 1)
+        XCTAssertTrue(requests.allSatisfy { $0.url?.path.hasPrefix("/_gateway/auth/") == true })
+
+        await transport.setBuildDenied(false)
+        let gateway = try client(service: service, transport: transport, store: store)
+        _ = try await gateway.data(for: request())
+        let updated = await service.counts()
+        XCTAssertEqual(updated, [2, 2, 1])
     }
 
     func testLostEnrollmentResponseDoesNotGenerateAnotherKey() async throws {

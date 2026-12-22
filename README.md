@@ -61,6 +61,14 @@ when the server loses its enrollment or Apple reports an invalid local key.
 Interrupted enrollment retains its pending proof rather than re-attesting a key
 that Apple already attested.
 
+If enrollment returns HTTP 403 `build_not_allowed`, the shared identity
+remembers the denial across launches. It checks registration and waits for
+an app, OS, or server policy change before generating a new key. With
+`failurePolicy: .fail`, the client throws
+`GatewayAuthenticationError.server(status: 403, code: "build_not_allowed")`
+without sending the protected request. Observation mode still permits unsigned
+requests.
+
 Signing and transmission are serialized per identity within the process to
 preserve assertion counter order. Reuse clients for requests. The client returns
 redirect responses without following them; construct and sign a new gateway

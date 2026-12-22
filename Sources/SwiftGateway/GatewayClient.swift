@@ -83,9 +83,13 @@ public actor GatewayClient {
         self.endpoint = AppAttestEndpoint(id: origin + "/_gateway/auth", challenge: { keyId, purpose in
             let data = try await Self.call("challenge", body: ["appId": appId, "keyId": keyId, "purpose": purpose.rawValue],
                                            gateway: gateway, transport: transport)
-            struct Response: Decodable { let challenge: String; let registered: Bool }
+            struct Response: Decodable {
+                let challenge: String
+                let registered: Bool
+                let buildPolicyId: String?
+            }
             let value = try JSONDecoder().decode(Response.self, from: data)
-            return AppAttestChallenge(challenge: value.challenge, registered: value.registered)
+            return AppAttestChallenge(challenge: value.challenge, registered: value.registered, buildPolicyId: value.buildPolicyId)
         }, attest: { keyId, challenge, proof in
             _ = try await Self.call("attest", body: ["appId": appId, "keyId": keyId, "challenge": challenge.challenge,
                                                     "attestation": proof.base64EncodedString()],
