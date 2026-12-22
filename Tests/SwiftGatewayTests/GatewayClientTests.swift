@@ -315,6 +315,29 @@ final class GatewayClientTests: XCTestCase {
         XCTAssertEqual(hash, fixture.payloadHash)
     }
 
+    func testCanonicalRequestTargetsMatchWorkerVectors() throws {
+        struct Fixture: Decodable {
+            let appId: String, challenge: String, method: String, headers: [String: String], body: String
+        }
+        struct TargetFixture: Decodable {
+            let name: String, url: URL, target: String, payloadHash: String
+        }
+        let fixtureURL = try XCTUnwrap(Bundle.module.url(forResource: "request-signing", withExtension: "json", subdirectory: "Fixtures"))
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: fixtureURL))
+        let targetsURL = try XCTUnwrap(Bundle.module.url(forResource: "request-targets", withExtension: "json", subdirectory: "Fixtures"))
+        let targets = try JSONDecoder().decode([TargetFixture].self, from: Data(contentsOf: targetsURL))
+        for target in targets {
+            var request = URLRequest(url: target.url)
+            request.httpMethod = fixture.method
+            request.allHTTPHeaderFields = fixture.headers
+            request.httpBody = Data(fixture.body.utf8)
+            let payload = try GatewayRequestPayload.data(for: request, appId: fixture.appId, challenge: fixture.challenge)
+            XCTAssertEqual(String(decoding: payload, as: UTF8.self).components(separatedBy: "\n")[4], target.target, target.name)
+            let hash = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+            XCTAssertEqual(hash, target.payloadHash, target.name)
+        }
+    }
+
     func testMissingContentTypeIsSetBeforeSigning() async throws {
         let transport = TestGatewayTransport()
         let client = try client(service: TestAppAttestService(), transport: transport)

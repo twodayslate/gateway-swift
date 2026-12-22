@@ -26,12 +26,32 @@ enum GatewayRequestPayload {
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw GatewayAuthenticationError.invalidGatewayURL
         }
-        let path = components.percentEncodedPath.isEmpty ? "/" : components.percentEncodedPath
-        let target = path + (components.percentEncodedQuery.map { "?" + $0 } ?? "")
+        let target = requestTarget(components)
         let bodyHash = SHA256.hash(data: request.httpBody ?? Data()).map { String(format: "%02x", $0) }.joined()
         let values = ["gateway-v1", appId, challenge, (request.httpMethod ?? "GET").uppercased(), target]
             + signedHeaders.map { request.value(forHTTPHeaderField: $0)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
             + [bodyHash]
         return Data(values.joined(separator: "\n").utf8)
+    }
+
+    private static func requestTarget(_ components: URLComponents) -> String {
+        // Match WHATWG HTTP(S) paths, including encoded dot segments. Preserve
+        // other escapes and empty segments so encoded separators stay encoded.
+        let segments = components.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+        var path: [String] = []
+        for (index, segment) in segments.enumerated() {
+            let dots = segment.replacingOccurrences(of: "%2e", with: ".", options: .caseInsensitive)
+            switch dots {
+            case ".", "..":
+                if dots == "..", !path.isEmpty { path.removeLast() }
+                if index == segments.count - 1 { path.append("") }
+            default:
+                path.append(String(segment))
+            }
+        }
+        let pathname = "/" + path.joined(separator: "/")
+        // URL.search omits empty queries; HTTP(S) query parsing encodes apostrophes.
+        guard let query = components.percentEncodedQuery, !query.isEmpty else { return pathname }
+        return pathname + "?" + query.replacingOccurrences(of: "'", with: "%27")
     }
 }
