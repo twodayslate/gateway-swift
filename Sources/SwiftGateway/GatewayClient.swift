@@ -87,9 +87,11 @@ public actor GatewayClient {
                 let challenge: String
                 let registered: Bool
                 let buildPolicyId: String?
+                let keyStatus: AppAttestKeyStatus?
             }
             let value = try JSONDecoder().decode(Response.self, from: data)
-            return AppAttestChallenge(challenge: value.challenge, registered: value.registered, buildPolicyId: value.buildPolicyId)
+            return AppAttestChallenge(challenge: value.challenge, registered: value.registered,
+                                      buildPolicyId: value.buildPolicyId, keyStatus: value.keyStatus)
         }, attest: { keyId, challenge, proof in
             _ = try await Self.call("attest", body: ["appId": appId, "keyId": keyId, "challenge": challenge.challenge,
                                                     "attestation": proof.base64EncodedString()],
@@ -171,7 +173,8 @@ public actor GatewayClient {
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let code = object?["code"] as? String
             if operation == "attest", response.statusCode == 403, code == "build_not_allowed" {
-                throw AppAttestBuildRejection(buildPolicyId: object?["buildPolicyId"] as? String)
+                throw AppAttestBuildRejection(buildPolicyId: object?["buildPolicyId"] as? String,
+                                              registered: object?["registered"] as? Bool ?? false)
             }
             throw AppAttestError.server(status: response.statusCode, code: code)
         }

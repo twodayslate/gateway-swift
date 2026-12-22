@@ -61,17 +61,19 @@ when the server loses its enrollment or Apple reports an invalid local key.
 Interrupted enrollment retains its pending proof rather than re-attesting a key
 that Apple already attested.
 
-If enrollment returns HTTP 403 `build_not_allowed`, the shared identity
-records the rejecting policy revision and checks registration across launches.
-An app update, replaced executable, OS update or policy change allows fresh
-enrollment. A denied proof from an older installation allows one fresh attempt.
-If executable or policy information is missing at denial or on a later check,
-the identity allows a retry after 24 hours from the denial. When a changed
-policy triggers a retry and either revision rejects it, Swift waits an hour
-before retrying the alternate revision. With `failurePolicy: .fail`, the client throws
-`GatewayAuthenticationError.server(status: 403, code: "build_not_allowed")`
-without sending the protected request. Observation mode still permits unsigned
-requests.
+The shared Worker retains a verified enrollment even when its build is denied.
+The client preserves that key and sends a signed operation, which is checked
+against the server's current policy. Policy changes and app updates reuse the
+same enrollment. A protected operation's policy denial is returned as its normal
+HTTP response. Observation mode can still permit unsigned traffic.
+
+Registration is separate from service eligibility. APNW receipt expiry leaves
+Gateway's shared key intact. If fresh evidence requires a replacement, the
+shared identity reports `enrollmentRenewalRequired`. Call
+`try await identity.resetEnrollment()` explicitly, then enroll once through
+either service. Both services reuse the replacement. Deploy the updated shared
+Worker before these clients. Older servers that discard denied enrollments
+require explicit reset after a policy denial.
 
 Signing and transmission are serialized per identity within the process to
 preserve assertion counter order. Reuse clients for requests. The client returns
