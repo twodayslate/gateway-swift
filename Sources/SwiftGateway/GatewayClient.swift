@@ -169,7 +169,11 @@ public actor GatewayClient {
         guard let response = response as? HTTPURLResponse else { throw AppAttestError.invalidServerResponse }
         guard (200..<300).contains(response.statusCode) else {
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            throw AppAttestError.server(status: response.statusCode, code: object?["code"] as? String)
+            let code = object?["code"] as? String
+            if operation == "attest", response.statusCode == 403, code == "build_not_allowed" {
+                throw AppAttestBuildRejection(buildPolicyId: object?["buildPolicyId"] as? String)
+            }
+            throw AppAttestError.server(status: response.statusCode, code: code)
         }
         return data
     }

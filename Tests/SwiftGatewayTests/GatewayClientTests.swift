@@ -77,13 +77,14 @@ private actor TestGatewayTransport {
             count += 1
             data = try JSONSerialization.data(withJSONObject: [
                 "challenge": "challenge-\(count)", "registered": registeredKeys.contains(body["keyId"]!),
-                "buildPolicyId": denyBuild ? "strict" : "default",
+                // The verifier switches to strict after issuing the first challenge.
+                "buildPolicyId": denyBuild && count > 1 ? "strict" : "default",
             ])
         } else if url.path == "/_gateway/auth/attest" {
             let body = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody))
             if denyBuild {
                 status = 403
-                data = Data(#"{"error":"Authentication rejected","code":"build_not_allowed"}"#.utf8)
+                data = Data(#"{"error":"Authentication rejected","code":"build_not_allowed","buildPolicyId":"strict"}"#.utf8)
             } else {
                 registeredKeys.insert(body["keyId"]!)
                 if loseEnrollmentResponse {
@@ -204,6 +205,8 @@ final class GatewayClientTests: XCTestCase {
         XCTAssertEqual(requests.filter { $0.url?.path == "/_gateway/auth/attest" }.count, 1)
         XCTAssertTrue(requests.allSatisfy { $0.url?.path.hasPrefix("/_gateway/auth/") == true })
 
+        let persisted = await store.keys.values.first
+        XCTAssertEqual(persisted?.rejectedPolicyId, "strict")
         await transport.setBuildDenied(false)
         let gateway = try client(service: service, transport: transport, store: store)
         _ = try await gateway.data(for: request())

@@ -62,8 +62,11 @@ Interrupted enrollment retains its pending proof rather than re-attesting a key
 that Apple already attested.
 
 If enrollment returns HTTP 403 `build_not_allowed`, the shared identity
-remembers the denial across launches. It checks registration and waits for
-an app, OS, or server policy change before generating a new key. With
+records the rejecting policy revision and checks registration across launches.
+An app update, replaced executable, OS update or policy change allows fresh
+enrollment. A denied proof from an older installation allows one fresh attempt.
+If the executable identifier or denial revision is unavailable, the denial
+expires after 24 hours. With
 `failurePolicy: .fail`, the client throws
 `GatewayAuthenticationError.server(status: 403, code: "build_not_allowed")`
 without sending the protected request. Observation mode still permits unsigned

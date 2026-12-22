@@ -5,7 +5,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/twodayslate/app-attest.git",
       "state" : {
-        "revision" : "b684dcbc19d9a0c6827bfedfa07c3bd6b71d62c9"
+        "revision" : "e8400e697809cb153820c807990048916fc166bf"
       }
     }
   ],
