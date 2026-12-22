@@ -9,7 +9,14 @@ public enum APNWProvisioningError: Error, Equatable {
     case invalidBaseURL
     case invalidAppId
     case invalidCapability
+    case invalidDeviceToken
     case invalidServerResponse
+}
+
+/// An opaque support address. Possession does not authorize sending notifications.
+public struct APNWInboxRegistration: Decodable, Sendable, Equatable {
+    public let registered: Bool
+    public let recipientID: String
 }
 
 private final class APNWRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
@@ -55,22 +62,69 @@ public actor APNWProvisioningClient {
 
     /// No unauthenticated fallback. HTTP responses from the provision operation are returned normally.
     public func provision(channelCapability: String, administratorCapability: String) async throws -> (Data, URLResponse) {
+        try await signedProvision(channelCapability: channelCapability, administratorCapability: administratorCapability)
+    }
+
+    /// Creates or updates one private notification inbox. Persist all four independent
+    /// credentials in ThisDeviceOnly Keychain items; repeat when APNs supplies a token.
+    public func registerInbox(channelCapability: String, administratorCapability: String,
+                              installationID: String, installationCapability: String,
+                              deviceToken: Data) async throws -> APNWInboxRegistration {
+        guard (1...256).contains(deviceToken.count) else { throw APNWProvisioningError.invalidDeviceToken }
+        _ = try Self.capabilityBytes(installationID)
+        _ = try Self.capabilityBytes(installationCapability)
+        let (bytes, _) = try await signedProvision(channelCapability: channelCapability,
+            administratorCapability: administratorCapability,
+            inbox: ["installationID": installationID,
+                    "deviceToken": deviceToken.map { String(format: "%02x", $0) }.joined()],
+            installationCapability: installationCapability)
+        let registration = try JSONDecoder().decode(APNWInboxRegistration.self, from: bytes)
+        guard registration.registered,
+              registration.recipientID.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
+            throw APNWProvisioningError.invalidServerResponse
+        }
+        return registration
+    }
+
+    /// Revokes delivery to this installation without releasing its inbox ownership.
+    public func unregisterInbox(channelCapability: String, installationID: String,
+                                installationCapability: String) async throws {
+        _ = try Self.capabilityBytes(channelCapability)
+        _ = try Self.capabilityBytes(installationID)
+        _ = try Self.capabilityBytes(installationCapability)
+        _ = try await Self.call(baseURL: baseURL, appId: identity.appId, resource: "device", method: "DELETE",
+            body: ["installationID": installationID],
+            headers: ["Authorization": "Bearer \(channelCapability)",
+                      "X-Installation-Authorization": "Bearer \(installationCapability)"], transport: transport)
+    }
+
+    private func signedProvision(channelCapability: String, administratorCapability: String,
+                                 inbox: [String: String]? = nil, installationCapability: String? = nil) async throws -> (Data, URLResponse) {
         let channel = try Self.capabilityBytes(channelCapability)
         let administrator = try Self.capabilityBytes(administratorCapability)
         let appId = identity.appId
         let baseURL = self.baseURL
         let transport = self.transport
         let endpointId = self.endpointId
-        let headers = ["Authorization": "Bearer \(channelCapability)", "X-Channel-Admin-Authorization": "Bearer \(administratorCapability)"]
-        let digest = Data(SHA256.hash(data: Data([
-            "apnw-provision-binding-v1", "PUT", "provision_channel", environment.rawValue, appId,
-            Self.hexDigest(channel), Self.hexDigest(administrator),
-        ].joined(separator: "\n").utf8)))
+        let purpose = inbox == nil ? "provision_channel" : "provision_inbox"
+        let resource = inbox == nil ? "channel" : "inbox"
+        var requestHeaders = ["Authorization": "Bearer \(channelCapability)", "X-Channel-Admin-Authorization": "Bearer \(administratorCapability)"]
+        var binding = ["apnw-provision-binding-v1", "PUT", purpose, environment.rawValue, appId,
+                       Self.hexDigest(channel), Self.hexDigest(administrator)]
+        if let inbox, let installationCapability {
+            requestHeaders["X-Installation-Authorization"] = "Bearer \(installationCapability)"
+            binding[0] = "apnw-inbox-binding-v1"
+            binding += [Self.hexDigest(try Self.capabilityBytes(installationCapability)),
+                        inbox["installationID"]!, inbox["deviceToken"]!]
+        }
+        let headers = requestHeaders
+        let digest = Data(SHA256.hash(data: Data(binding.joined(separator: "\n").utf8)))
         let endpoint = AppAttestEndpoint(id: endpointId,
-                                        challenge: { keyId, purpose in
+                                        challenge: { keyId, challengePurpose in
+            var body = ["keyID": keyId, "purpose": challengePurpose == .attestation ? "attest_key" : purpose]
+            if challengePurpose == .assertion, let inbox { body.merge(inbox) { _, new in new } }
             let (data, _) = try await Self.call(baseURL: baseURL, appId: appId, resource: "app-attest/challenge", method: "POST",
-                                               body: ["keyID": keyId, "purpose": purpose == .attestation ? "attest_key" : "provision_channel"],
-                                               headers: purpose == .assertion ? headers : [:], transport: transport)
+                                               body: body, headers: challengePurpose == .assertion ? headers : [:], transport: transport)
             struct Challenge: Decodable {
                 let challengeID: String
                 let challenge: String
@@ -98,9 +152,10 @@ public actor APNWProvisioningClient {
         })
         return try await identity.withAssertion(using: endpoint, payload: { Data($0.utf8) + digest }, send: { proof in
             guard let proof, let id = proof.challengeId else { throw APNWProvisioningError.invalidServerResponse }
-            return try await Self.call(baseURL: baseURL, appId: appId, resource: "channel", method: "PUT",
-                                       body: ["keyID": proof.keyId, "challengeID": id, "assertion": proof.assertion.base64EncodedString()],
-                                       headers: headers, transport: transport, requireSuccess: false)
+            var body = ["keyID": proof.keyId, "challengeID": id, "assertion": proof.assertion.base64EncodedString()]
+            if let inbox { body.merge(inbox) { _, new in new } }
+            return try await Self.call(baseURL: baseURL, appId: appId, resource: resource, method: "PUT",
+                                       body: body, headers: headers, transport: transport, requireSuccess: inbox != nil)
         })
     }
 

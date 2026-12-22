@@ -77,6 +77,61 @@ On logout, leave, block, iCloud-account change, or collaboration removal,
 unregister the installation from affected channels. Treat an already-absent
 response as success.
 
+## Private support notifications
+
+For notifications sent by an authorized operator to this installation, use a
+dedicated private inbox instead of a shared collaboration channel. Generate and
+persist a separate set of all four credentials above in ThisDeviceOnly Keychain
+items. Do not distribute them to collaborators or embed them in app source.
+
+After APNs supplies its token bytes in the main app:
+
+```swift
+let registration = try await notifications.registerInbox(
+    channelCapability: inboxChannelCapability,
+    administratorCapability: inboxAdministratorCapability,
+    installationID: inboxInstallationID,
+    installationCapability: inboxInstallationCapability,
+    deviceToken: deviceToken
+)
+// An opaque support address, safe to show to the person requesting support.
+let supportRecipientID = registration.recipientID
+```
+
+`notifications` is the `APNWProvisioningClient` from the shared identity example.
+The four credential variables above come from your persistent Keychain store;
+`deviceToken` is the `Data` passed to the APNs registration callback. Repeat with
+the same credentials for every token callback, including after relaunch. The
+client binds the entire registration to a fresh App Attest assertion and
+serializes it with Gateway requests. It never falls back to unsigned
+registration. HTTP rejections throw `AppAttestError.server`.
+
+The returned `recipientID` does not authorize sending or reveal the token.
+Gateway Explorer validates an authorized operator's Cloudflare Access identity
+and calls APNW through a private service binding. Keep APNs provider credentials
+and inbox capabilities out of Explorer and browser storage.
+
+On logout or account switching, stop delivery before discarding local secrets:
+
+```swift
+try await notifications.unregisterInbox(
+    channelCapability: inboxChannelCapability,
+    installationID: inboxInstallationID,
+    installationCapability: inboxInstallationCapability
+)
+```
+
+Unregistration is idempotent and reserves the old owner. If revocation fails,
+retain the credentials and retry; do not claim it succeeded. APNs can still
+deliver a push it previously accepted. Start a fresh inbox when changing the
+installation's identity context. There is no user-account or multi-device
+directory: authenticated account-to-recipient mapping belongs to your app's
+backend. This API targets one installation.
+
+Deploy the corresponding [APNW private-inbox backend](https://github.com/twodayslate/apnw/blob/main/docs/private-inboxes.md)
+before calling this API. Current shared App Attest enrollment and APNW fraud
+policy are required; a simulator does not get an unsigned registration path.
+
 ## Durable client outbox
 
 Create an outbox row in the same local transaction that records the
