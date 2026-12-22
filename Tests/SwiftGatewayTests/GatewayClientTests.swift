@@ -16,7 +16,7 @@ private final class StreamingURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 private actor TestAppAttestService: AppAttestService {
     var supported: Bool
     var generated = 0
@@ -48,7 +48,7 @@ private actor TestKeyStore: AppAttestKeyStore {
     func save(_ key: AppAttestKey?, namespace: String) { keys[namespace] = key }
 }
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 private actor TestGatewayTransport {
     var requests: [URLRequest] = []
     var registeredKeys: Set<String> = []
@@ -106,7 +106,7 @@ private actor TestGatewayTransport {
     }
 }
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 final class GatewayClientTests: XCTestCase {
     private let gateway = URL(string: "https://gateway.example")!
 

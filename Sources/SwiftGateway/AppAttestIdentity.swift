@@ -4,7 +4,7 @@ import CryptoKit
 import DeviceCheck
 #endif
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 private actor IdentityRequestQueue {
     static let shared = IdentityRequestQueue()
     private var active: Set<String> = []
@@ -25,7 +25,7 @@ private actor IdentityRequestQueue {
 }
 
 /// A persistent app/key identity shared by trusted clients using the same App Attest backend.
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 public actor AppAttestIdentity {
     public nonisolated let appId: String
     public nonisolated let scope: String

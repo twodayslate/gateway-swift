@@ -2,7 +2,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-#if canImport(UIKit)
+#if canImport(UIKit) && !os(watchOS)
 import UIKit
 #endif
 
@@ -118,7 +118,7 @@ public extension URLRequest {
             self.setValue(authenticationPrefix, forHTTPHeaderField: "x-gateway-service-auth-prefix")
         }
 
-#if canImport(UIKit)
+#if canImport(UIKit) && !os(watchOS)
         if let user = UIDevice.current.identifierForVendor?.uuidString {
             self.setValue(user, forHTTPHeaderField: "x-gateway-identifier-for-vendor")
         }

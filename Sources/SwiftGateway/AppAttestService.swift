@@ -3,7 +3,7 @@ import Foundation
 import DeviceCheck
 #endif
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 public protocol AppAttestService: Sendable {
     func isSupported() async -> Bool
     func generateKey() async throws -> String
@@ -11,7 +11,7 @@ public protocol AppAttestService: Sendable {
     func generateAssertion(_ keyId: String, clientDataHash: Data) async throws -> Data
 }
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 public struct SystemAppAttestService: AppAttestService {
     public init() {}
 

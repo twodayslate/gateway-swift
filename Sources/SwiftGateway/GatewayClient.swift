@@ -37,7 +37,7 @@ private final class GatewayRedirectDelegate: NSObject, URLSessionTaskDelegate, @
     }
 }
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 public actor GatewayClient {
     private let gateway: URL
     private let appId: String

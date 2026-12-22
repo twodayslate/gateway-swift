@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "SwiftGateway",
+    platforms: [.iOS(.v16), .macOS(.v12), .tvOS(.v15), .watchOS(.v9)],
     products: [.library(name: "SwiftGateway", targets: ["SwiftGateway"])],
     targets: [
         .target(name: "SwiftGateway"),

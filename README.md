@@ -6,13 +6,14 @@ The `SwiftGateway` product and module have no external package dependencies.
 The [App Attest Worker](https://github.com/twodayslate/app-attest) is a separate
 service with a versioned HTTP API; it is not a Swift package dependency.
 
+The package requires iOS 16+, macOS 12+, tvOS 15+, or watchOS 9+.
+
 The existing `URLRequest(gateway:url:...)` initializer remains available. Client
 authentication is opt-in; legacy callers continue to work while the gateway is
 in observation mode.
 
 ## App Attest
 
-`GatewayClient` is available on iOS 15+, macOS 12+, tvOS 15+, and watchOS 9+.
 Actual App Attest availability is checked at runtime; simulators are unsupported,
 and native Mac support requires macOS 27+. Enable the **App Attest** capability in
 each host application and register its Apple App ID in the

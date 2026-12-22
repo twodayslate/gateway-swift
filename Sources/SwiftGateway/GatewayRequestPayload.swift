@@ -4,7 +4,7 @@ import CryptoKit
 import FoundationNetworking
 #endif
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 enum GatewayRequestPayload {
     // Must match src/auth/payload.ts in the gateway.
     static let signedHeaders = [

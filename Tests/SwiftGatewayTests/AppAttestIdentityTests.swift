@@ -2,7 +2,7 @@ import XCTest
 import CryptoKit
 @testable import SwiftGateway
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 private actor Device: AppAttestService {
     var supported = true
     var generated = 0, attested = 0, asserted = 0
@@ -42,7 +42,7 @@ private actor MemoryStore: AppAttestKeyStore {
 
 }
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 private actor Backend {
     var registered: Set<String> = []
     var challenges: [String: String] = [:]
@@ -109,7 +109,7 @@ private actor Backend {
     func sends() -> Int { sendCount }
 }
 
-@available(iOS 15, macOS 12, tvOS 15, watchOS 9, *)
+@available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 final class AppAttestIdentityTests: XCTestCase {
     private func endpoint(_ backend: Backend, _ audience: String) -> AppAttestEndpoint {
         AppAttestEndpoint(id: "https://\(audience).example/auth", challenge: { keyId, purpose in
