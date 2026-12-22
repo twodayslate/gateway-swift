@@ -1,7 +1,7 @@
 import XCTest
-@testable import SwiftGateway
+@testable import AppServices
 
-final class SwiftGatewayTests: XCTestCase {
+final class GatewayRequestTests: XCTestCase {
     func testOriginalInitializerFunctionReferenceForwardsConfiguration() throws {
         let factory = URLRequest.init(gateway:url:serviceName:serviceId:token:authenticationType:authenticationKey:authenticationPrefix:proxy:cachePolicy:timeoutInterval:)
         let request = try XCTUnwrap(factory(

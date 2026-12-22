@@ -22,7 +22,7 @@ notifications, or plaintext CloudKit fields.
 
 ## App Attest lifecycle
 
-Import `SwiftGateway` and use its `APNWProvisioningClient` with a persistent
+Import `AppServices` and use its `APNWProvisioningClient` with a persistent
 `AppAttestIdentity`. The SDK requires iOS 16+, macOS 12+, tvOS 15+, or watchOS 9+.
 Pass that same identity to `GatewayClient` when both
 services use the shared backend. This enrolls once and serializes signed sends
