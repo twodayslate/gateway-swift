@@ -12,7 +12,6 @@ Pass the same identity to GatewayClient and APNWProvisioningClient:
 
 ```swift
 import SwiftGateway
-import APNW
 
 let identity = try AppAttestIdentity(
     appId: "chain_of_custody",

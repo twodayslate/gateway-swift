@@ -12,5 +12,5 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Test gateway and shared identity
+      - name: Test gateway, notification client, and shared identity
         run: swift test -Xswiftc -strict-concurrency=complete
