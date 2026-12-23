@@ -81,6 +81,23 @@ public actor AppAttestIdentity {
         }
     }
 
+    /// Orders capability-only requests with signed sends without enrolling or signing.
+    /// Shares the process-wide queue across identities with the same app and scope.
+    func withExclusiveRequest<Result: Sendable>(
+        _ send: @Sendable () async throws -> Result
+    ) async throws -> Result {
+        await IdentityRequestQueue.shared.acquire(namespace)
+        do {
+            try Task.checkCancellation()
+            let result = try await send()
+            await IdentityRequestQueue.shared.release(namespace)
+            return result
+        } catch {
+            await IdentityRequestQueue.shared.release(namespace)
+            throw error
+        }
+    }
+
     /// Explicitly starts a new shared enrollment on the next request. Use this only
     /// after an unrecoverable key or receipt condition. All services reuse the replacement.
     public func resetEnrollment() async throws {

@@ -31,6 +31,20 @@ private actor MemoryStore: AppAttestKeyStore {
     func save(_ key: AppAttestKey?, namespace: String) { keys[namespace] = key }
 }
 
+private actor RequestGate {
+    private var isOpen = false
+    private var waiter: CheckedContinuation<Void, Never>?
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiter = $0 }
+    }
+    func open() {
+        isOpen = true
+        waiter?.resume()
+        waiter = nil
+    }
+}
+
 @available(iOS 16, macOS 12, tvOS 15, watchOS 9, *)
 private actor Backend {
     var requests: [URLRequest] = []
@@ -69,6 +83,12 @@ private actor Backend {
         requests.append(request)
         let url = try XCTUnwrap(request.url)
         let body = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody))
+        if url.path.hasSuffix("/device"), request.httpMethod == "DELETE" {
+            XCTAssertNotNil(body["installationID"])
+            XCTAssertNil(body["keyID"])
+            return (Data(#"{"unregistered":true}"#.utf8),
+                    try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)))
+        }
         let keyId = try XCTUnwrap(body["keyID"])
         var data = Data(), status = 201
         if url.path.hasSuffix("/app-attest/challenge") {
@@ -97,11 +117,13 @@ private actor Backend {
                 if loseEnrollmentResponse { loseEnrollmentResponse = false; throw URLError(.networkConnectionLost) }
                 status = 204
             }
-        } else if url.path.hasSuffix("/channel") {
+        } else if url.path.hasSuffix("/channel") || url.path.hasSuffix("/inbox") {
             XCTAssertEqual(request.httpMethod, "PUT")
-            XCTAssertEqual(challengeIDs[try XCTUnwrap(body["challengeID"])], "provision_channel")
+            let inbox = url.path.hasSuffix("/inbox")
+            XCTAssertEqual(challengeIDs[try XCTUnwrap(body["challengeID"])], inbox ? "provision_inbox" : "provision_channel")
             XCTAssertTrue(registered.contains(keyId))
             if denyBuild { status = 403 }
+            if inbox { data = Data("{\"registered\":true,\"recipientID\":\"\(String(repeating: "a", count: 64))\"}".utf8) }
             try await sending()
             if failProvision { failProvision = false; throw URLError(.networkConnectionLost) }
         } else { XCTFail("Unexpected route \(url.path)") }
@@ -114,6 +136,8 @@ final class APNWProvisioningClientTests: XCTestCase {
     private let baseURL = URL(string: "https://apnw.example")!
     private var channel: String { Data(repeating: 1, count: 32).base64EncodedString().replacingOccurrences(of: "=", with: "") }
     private var administrator: String { Data(repeating: 2, count: 32).base64EncodedString().replacingOccurrences(of: "=", with: "") }
+    private var installationCapability: String { Data(repeating: 3, count: 32).base64EncodedString().replacingOccurrences(of: "=", with: "") }
+    private var installationID: String { Data(repeating: 4, count: 32).base64EncodedString().replacingOccurrences(of: "=", with: "") }
 
     private func identity(_ device: Device, store: MemoryStore = MemoryStore()) throws -> AppAttestIdentity {
         try AppAttestIdentity(appId: "chain_of_custody", scope: "test", service: device, keyStore: store)
@@ -143,6 +167,157 @@ final class APNWProvisioningClientTests: XCTestCase {
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), carriesCapabilities ? "Bearer \(channel)" : nil)
             XCTAssertEqual(request.value(forHTTPHeaderField: "X-Channel-Admin-Authorization"), carriesCapabilities ? "Bearer \(administrator)" : nil)
         }
+    }
+
+    func testPrivateInboxBindsOwnerAndTokenAndReusesEnrollmentForRotation() async throws {
+        let device = Device(), backend = Backend()
+        let client = try client(identity(device), backend)
+        let result = try await client.registerInbox(channelCapability: channel, administratorCapability: administrator,
+            installationID: installationID, installationCapability: installationCapability, deviceToken: Data([0xaa, 0xbb, 0xcc, 0xdd]))
+        XCTAssertEqual(result.recipientID, String(repeating: "a", count: 64))
+        _ = try await client.registerInbox(channelCapability: channel, administratorCapability: administrator,
+            installationID: installationID, installationCapability: installationCapability, deviceToken: Data([1, 2, 3, 4]))
+        let hashes = await device.assertionHashes(), counts = await device.counts(), requests = await backend.recorded()
+        XCTAssertEqual(counts, [1, 1, 2])
+        XCTAssertEqual(hashes[0].map { String(format: "%02x", $0) }.joined(), "97ed0b187f12f255674ad6e4da6b348ca7a110ee7f0e24bacf9574b221f90711")
+        XCTAssertNotEqual(hashes[0], hashes[1])
+        for request in requests {
+            let body = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody))
+            let carriesCredentials = request.url?.path.hasSuffix("/inbox") == true || body["purpose"] == "provision_inbox"
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Installation-Authorization"), carriesCredentials ? "Bearer \(installationCapability)" : nil)
+            if carriesCredentials {
+                XCTAssertEqual(body["installationID"], installationID)
+                XCTAssertNotNil(body["deviceToken"])
+            } else {
+                XCTAssertNil(body["installationID"])
+                XCTAssertNil(body["deviceToken"])
+            }
+        }
+    }
+
+    func testPrivateInboxUnregisterUsesOnlyItsInstallationCredential() async throws {
+        let device = Device(), backend = Backend()
+        await device.disable()
+        let client = try client(identity(device), backend)
+        try await client.unregisterInbox(channelCapability: channel, installationID: installationID,
+                                         installationCapability: installationCapability)
+        let requests = await backend.recorded(), counts = await device.counts()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(counts, [0, 0, 0])
+        XCTAssertEqual(requests[0].httpMethod, "DELETE")
+        XCTAssertEqual(requests[0].value(forHTTPHeaderField: "Authorization"), "Bearer \(channel)")
+        XCTAssertEqual(requests[0].value(forHTTPHeaderField: "X-Installation-Authorization"), "Bearer \(installationCapability)")
+        XCTAssertNil(requests[0].value(forHTTPHeaderField: "X-Channel-Admin-Authorization"))
+    }
+
+    func testInboxUnregistrationWaitsForPendingChallenge() async throws {
+        try await assertInboxUnregistrationWaits(pauseDuringChallenge: true, separateClients: false)
+    }
+
+    func testInboxUnregistrationWaitsForRegistrationFromAnotherClient() async throws {
+        try await assertInboxUnregistrationWaits(pauseDuringChallenge: false, separateClients: true)
+    }
+
+    func testCancelledInboxUnregistrationReleasesQueueWithoutSending() async throws {
+        try await assertInboxUnregistrationWaits(pauseDuringChallenge: true, separateClients: false, cancelRemoval: true)
+    }
+
+    func testFailedInboxUnregistrationReleasesQueue() async throws {
+        let device = Device(), backend = Backend()
+        let client = try APNWProvisioningClient(baseURL: baseURL, identity: identity(device),
+            environment: .development, transport: { request in
+                if request.httpMethod == "DELETE" {
+                    return (Data(#"{"error":{"code":"unavailable"}}"#.utf8),
+                        try XCTUnwrap(HTTPURLResponse(url: XCTUnwrap(request.url), statusCode: 503,
+                            httpVersion: nil, headerFields: nil)))
+                }
+                return try await backend.send(request)
+            })
+        do {
+            try await client.unregisterInbox(channelCapability: channel, installationID: installationID,
+                installationCapability: installationCapability)
+            XCTFail("Expected unregistration to fail")
+        } catch let error as AppAttestError {
+            XCTAssertEqual(error, .server(status: 503, code: "unavailable"))
+        }
+        _ = try await client.registerInbox(channelCapability: channel, administratorCapability: administrator,
+            installationID: installationID, installationCapability: installationCapability, deviceToken: Data([1, 2, 3, 4]))
+    }
+
+    private func assertInboxUnregistrationWaits(pauseDuringChallenge: Bool, separateClients: Bool,
+                                               cancelRemoval: Bool = false) async throws {
+        let device = Device(), backend = Backend(), store = MemoryStore(), gate = RequestGate()
+        let paused = expectation(description: "Registration suspended")
+        let deleteSent = expectation(description: "Unregistration sent")
+        let transport: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { request in
+            let body = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody))
+            let shouldPause = pauseDuringChallenge
+                ? body["purpose"] == "provision_inbox"
+                : request.url?.path.hasSuffix("/inbox") == true
+            if shouldPause {
+                paused.fulfill()
+                await gate.wait()
+            }
+            if request.httpMethod == "DELETE" { deleteSent.fulfill() }
+            return try await backend.send(request)
+        }
+        let client = try APNWProvisioningClient(baseURL: baseURL, identity: identity(device, store: store),
+            environment: .development, transport: transport)
+        let removalClient = separateClients
+            ? try APNWProvisioningClient(baseURL: baseURL, identity: identity(device, store: store),
+                environment: .development, transport: transport)
+            : client
+        let channel = self.channel, administrator = self.administrator
+        let installationID = self.installationID, installation = installationCapability
+        let registration = Task {
+            try await client.registerInbox(channelCapability: channel, administratorCapability: administrator,
+                installationID: installationID, installationCapability: installation, deviceToken: Data([1, 2, 3, 4]))
+        }
+        await fulfillment(of: [paused], timeout: 5)
+        let removal = Task {
+            try await removalClient.unregisterInbox(channelCapability: channel, installationID: installationID,
+                installationCapability: installation)
+        }
+        let result = await XCTWaiter.fulfillment(of: [deleteSent], timeout: 0.1)
+        XCTAssertEqual(result, .timedOut, "DELETE must wait until the earlier registration completes")
+        if cancelRemoval { removal.cancel() }
+        await gate.open()
+        _ = try await registration.value
+        if cancelRemoval {
+            do {
+                try await removal.value
+                XCTFail("Expected queued unregistration to be cancelled")
+            } catch is CancellationError { }
+            let requests = await backend.recorded()
+            XCTAssertFalse(requests.contains { $0.httpMethod == "DELETE" })
+            // A cancelled waiter must release the queue so revocation can be retried.
+            try await removalClient.unregisterInbox(channelCapability: channel, installationID: installationID,
+                installationCapability: installation)
+        } else {
+            try await removal.value
+        }
+        let mutations = await backend.recorded().filter { ["PUT", "DELETE"].contains($0.httpMethod ?? "") }
+        XCTAssertEqual(mutations.map(\.httpMethod), ["PUT", "DELETE"])
+        XCTAssertEqual(mutations.last?.url?.lastPathComponent, "device")
+    }
+
+    func testPrivateInboxRejectsInvalidTokensAndCredentialsBeforeNetworkAccess() async throws {
+        let device = Device(), backend = Backend()
+        let client = try client(identity(device), backend)
+        for token in [Data(), Data(repeating: 0, count: 257)] {
+            do {
+                _ = try await client.registerInbox(channelCapability: channel, administratorCapability: administrator,
+                    installationID: installationID, installationCapability: installationCapability, deviceToken: token)
+                XCTFail("Expected invalid token")
+            } catch let error as APNWProvisioningError { XCTAssertEqual(error, .invalidDeviceToken) }
+        }
+        do {
+            _ = try await client.registerInbox(channelCapability: channel, administratorCapability: administrator,
+                installationID: "bad", installationCapability: installationCapability, deviceToken: Data([1, 2, 3, 4]))
+            XCTFail("Expected invalid installation ID")
+        } catch let error as APNWProvisioningError { XCTAssertEqual(error, .invalidCapability) }
+        let requests = await backend.recorded()
+        XCTAssertTrue(requests.isEmpty)
     }
 
     func testExistingGatewayEnrollmentIsReusedWithoutAttestingAgain() async throws {
@@ -272,6 +447,11 @@ final class APNWProvisioningClientTests: XCTestCase {
         let client = try client(identity(device), backend)
         do { _ = try await client.provision(channelCapability: channel, administratorCapability: administrator); XCTFail("Expected unsupported device") }
         catch let error as AppAttestError { XCTAssertEqual(error, .unsupported) }
+        do {
+            _ = try await client.registerInbox(channelCapability: channel, administratorCapability: administrator,
+                installationID: installationID, installationCapability: installationCapability, deviceToken: Data([1, 2, 3, 4]))
+            XCTFail("Expected unsupported device")
+        } catch let error as AppAttestError { XCTAssertEqual(error, .unsupported) }
         let requests = await backend.recorded()
         XCTAssertTrue(requests.isEmpty)
     }
