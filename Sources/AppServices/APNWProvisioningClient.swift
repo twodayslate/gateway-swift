@@ -87,15 +87,20 @@ public actor APNWProvisioningClient {
     }
 
     /// Revokes delivery to this installation without releasing its inbox ownership.
+    /// Waits for earlier requests using the shared identity; stop scheduling new
+    /// registrations for the old identity context before calling this on logout.
     public func unregisterInbox(channelCapability: String, installationID: String,
                                 installationCapability: String) async throws {
         _ = try Self.capabilityBytes(channelCapability)
         _ = try Self.capabilityBytes(installationID)
         _ = try Self.capabilityBytes(installationCapability)
-        _ = try await Self.call(baseURL: baseURL, appId: identity.appId, resource: "device", method: "DELETE",
-            body: ["installationID": installationID],
-            headers: ["Authorization": "Bearer \(channelCapability)",
-                      "X-Installation-Authorization": "Bearer \(installationCapability)"], transport: transport)
+        let baseURL = self.baseURL, appId = identity.appId, transport = self.transport
+        try await identity.withExclusiveRequest {
+            _ = try await Self.call(baseURL: baseURL, appId: appId, resource: "device", method: "DELETE",
+                body: ["installationID": installationID],
+                headers: ["Authorization": "Bearer \(channelCapability)",
+                          "X-Installation-Authorization": "Bearer \(installationCapability)"], transport: transport)
+        }
     }
 
     private func signedProvision(channelCapability: String, administratorCapability: String,

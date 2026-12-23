@@ -111,7 +111,8 @@ Gateway Explorer validates an authorized operator's Cloudflare Access identity
 and calls APNW through a private service binding. Keep APNs provider credentials
 and inbox capabilities out of Explorer and browser storage.
 
-On logout or account switching, stop delivery before discarding local secrets:
+On logout or account switching, stop scheduling registrations for the old
+identity context, then stop delivery before discarding local secrets:
 
 ```swift
 try await notifications.unregisterInbox(
@@ -121,9 +122,12 @@ try await notifications.unregisterInbox(
 )
 ```
 
-Unregistration is idempotent and reserves the old owner. If revocation fails,
-retain the credentials and retry; do not claim it succeeded. APNs can still
-deliver a push it previously accepted. Start a fresh inbox when changing the
+Unregistration waits for earlier requests in the shared identity queue,
+including registrations through other clients using the same app and scope in
+this process. It requires only the inbox capabilities, without App Attest setup
+or an assertion. Unregistration is idempotent and reserves the old owner. If
+revocation fails, retain the credentials and retry; do not claim it succeeded.
+APNs can still deliver a push it previously accepted. Start a fresh inbox when changing the
 installation's identity context. There is no user-account or multi-device
 directory: authenticated account-to-recipient mapping belongs to your app's
 backend. This API targets one installation.
